@@ -15,3 +15,6 @@
 path: /a/b/c
 port: 11223
 timeout: 673
+server:
+  webhooks:
+    url: http://localhost:12345

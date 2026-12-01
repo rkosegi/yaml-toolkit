@@ -31,6 +31,11 @@ type config struct {
 	Host    string
 	Port    int
 	Timeout *int
+	Server  struct {
+		Webhooks struct {
+			Url string
+		}
+	}
 }
 
 func TestConfigHelper(t *testing.T) {
@@ -54,11 +59,13 @@ func TestConfigHelper(t *testing.T) {
 			Mutate(func(cb dom.ContainerBuilder) {
 				cb.AddValue("host", dom.LeafNode("localhost"))
 			}).
+			LoadEnv(LoadEnvOptSource([]string{"SERVER_WEBHOOKS_URL=https://api.acme.tld"})).
 			Save(path.Join(tmpDir, "config.yaml")).
 			Result()
 		assert.Equal(t, "localhost", cfg.Host)
 		assert.Equal(t, 9988, cfg.Port)
 		assert.Equal(t, 673, *cfg.Timeout)
+		assert.Equal(t, "https://api.acme.tld", cfg.Server.Webhooks.Url)
 	})
 
 	t.Run("load empty YAML file", func(t *testing.T) {
