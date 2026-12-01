@@ -23,11 +23,8 @@ import (
 
 	"github.com/rkosegi/yaml-toolkit/dom"
 	"github.com/rkosegi/yaml-toolkit/path"
-	"github.com/rkosegi/yaml-toolkit/props"
 	"github.com/stretchr/testify/assert"
 )
-
-var pp = props.NewPathParser()
 
 func TestMorpherCopyMerge(t *testing.T) {
 	d := dom.ContainerNode()

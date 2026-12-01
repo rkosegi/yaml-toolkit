@@ -21,9 +21,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/rkosegi/yaml-toolkit/common"
 	"github.com/rkosegi/yaml-toolkit/dom"
+	"github.com/rkosegi/yaml-toolkit/path"
 	"github.com/rkosegi/yaml-toolkit/props"
 )
 
@@ -35,6 +37,8 @@ type ConfigHelper[T any] interface {
 	Read(reader io.Reader) ConfigHelper[T]
 	// Load loads given file and merge it into current object
 	Load(file string) ConfigHelper[T]
+	// LoadEnv loads environmental variables and merges them into current object
+	LoadEnv(opts ...LoadEnvOpt) ConfigHelper[T]
 	// Save saves current object into file
 	Save(file string) ConfigHelper[T]
 	// Mutate performs inline operations on current object
@@ -42,6 +46,8 @@ type ConfigHelper[T any] interface {
 	// Result Get current object
 	Result() *T
 }
+
+var pp = props.NewPathParser()
 
 type Opt[T any] func(helper *configHelper[T])
 
@@ -111,6 +117,54 @@ func (c *configHelper[T]) readWithDecoder(r io.Reader, dec dom.DecoderFunc) Conf
 
 func (c *configHelper[T]) Read(r io.Reader) ConfigHelper[T] {
 	return c.readWithDecoder(r, c.codec.Decoder())
+}
+
+type loadEnvOptHolder struct {
+	src   []string
+	d     dom.ContainerBuilder
+	k2pFn func(string) path.Path
+}
+
+func (h *loadEnvOptHolder) toDom() dom.Container {
+	for _, ev := range h.src {
+		k, v, _ := strings.Cut(ev, "=")
+		h.addKvToDom(k, v)
+	}
+	return h.d
+}
+
+func (h *loadEnvOptHolder) addKvToDom(k string, v string) {
+	h.d.Set(h.k2pFn(k), dom.LeafNode(v))
+}
+
+type LoadEnvOpt func(any)
+
+func LoadEnvOptNameToPathFn(fn func(string) path.Path) LoadEnvOpt {
+	return func(h any) {
+		h.(*loadEnvOptHolder).k2pFn = fn
+	}
+}
+
+// LoadEnvOptSource allows to change where to get environment variables from.
+func LoadEnvOptSource(envs []string) LoadEnvOpt {
+	return func(h any) {
+		h.(*loadEnvOptHolder).src = envs
+	}
+}
+
+func (c *configHelper[T]) LoadEnv(opts ...LoadEnvOpt) ConfigHelper[T] {
+	hldr := &loadEnvOptHolder{
+		d: dom.ContainerNode(),
+	}
+	for _, opt := range append([]LoadEnvOpt{
+		LoadEnvOptNameToPathFn(func(k string) path.Path {
+			return pp.MustParse(strings.ReplaceAll(strings.ToLower(k), "_", "."))
+		}),
+		LoadEnvOptSource(os.Environ()),
+	}, opts...) {
+		opt(hldr)
+	}
+	return c.Add(hldr.toDom())
 }
 
 func (c *configHelper[T]) Load(file string) ConfigHelper[T] {
