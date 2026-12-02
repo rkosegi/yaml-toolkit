@@ -120,15 +120,18 @@ func (c *configHelper[T]) Read(r io.Reader) ConfigHelper[T] {
 }
 
 type loadEnvOptHolder struct {
-	src   []string
-	d     dom.ContainerBuilder
-	k2pFn func(string) path.Path
+	src    []string
+	d      dom.ContainerBuilder
+	k2pFn  func(string) path.Path
+	kFltFn common.StringPredicateFn
 }
 
 func (h *loadEnvOptHolder) toDom() dom.Container {
 	for _, ev := range h.src {
 		k, v, _ := strings.Cut(ev, "=")
-		h.addKvToDom(k, v)
+		if h.kFltFn(k) {
+			h.addKvToDom(k, v)
+		}
 	}
 	return h.d
 }
@@ -145,6 +148,12 @@ func LoadEnvOptNameToPathFn(fn func(string) path.Path) LoadEnvOpt {
 	}
 }
 
+func LoadEnvOptFilter(fltFn common.StringPredicateFn) LoadEnvOpt {
+	return func(h any) {
+		h.(*loadEnvOptHolder).kFltFn = fltFn
+	}
+}
+
 // LoadEnvOptSource allows to change where to get environment variables from.
 func LoadEnvOptSource(envs []string) LoadEnvOpt {
 	return func(h any) {
@@ -157,6 +166,7 @@ func (c *configHelper[T]) LoadEnv(opts ...LoadEnvOpt) ConfigHelper[T] {
 		d: dom.ContainerNode(),
 	}
 	for _, opt := range append([]LoadEnvOpt{
+		LoadEnvOptFilter(common.MatchAny()),
 		LoadEnvOptNameToPathFn(func(k string) path.Path {
 			return pp.MustParse(strings.ReplaceAll(strings.ToLower(k), "_", "."))
 		}),
