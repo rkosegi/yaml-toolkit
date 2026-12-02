@@ -19,9 +19,11 @@ package fluent
 import (
 	"os"
 	"path"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/rkosegi/yaml-toolkit/common"
 	"github.com/rkosegi/yaml-toolkit/dom"
 	"github.com/stretchr/testify/assert"
 )
@@ -66,6 +68,18 @@ func TestConfigHelper(t *testing.T) {
 		assert.Equal(t, 9988, cfg.Port)
 		assert.Equal(t, 673, *cfg.Timeout)
 		assert.Equal(t, "https://api.acme.tld", cfg.Server.Webhooks.Url)
+	})
+
+	t.Run("env with filter", func(t *testing.T) {
+		cfg := NewConfigHelper[config]().
+			LoadEnv(
+				LoadEnvOptSource([]string{"host=aaa", "path=/tmp"}),
+				LoadEnvOptFilter(common.MatchRe(regexp.MustCompile(`path.*`))),
+			).
+			Result()
+		// host is filtered out
+		assert.Equal(t, "", cfg.Host)
+		assert.Equal(t, "/tmp", *cfg.Path)
 	})
 
 	t.Run("load empty YAML file", func(t *testing.T) {
