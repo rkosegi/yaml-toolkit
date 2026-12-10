@@ -19,7 +19,7 @@ go 1.27
 require (
 	github.com/google/go-cmp v0.7.0
 	github.com/jmespath/go-jmespath v0.4.0
-	github.com/magiconair/properties v1.18.13
+	github.com/magiconair/properties v1.19.0
 	github.com/rkosegi/go-korek v1.0.0-rc1.0.20261129141547-6b032942f0cb
 	github.com/stretchr/testify v1.12.1
 	github.com/theory/jsonpath v0.13.1
